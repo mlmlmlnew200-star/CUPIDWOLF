@@ -1,10 +1,4 @@
---[[
-CUPIDWOLF HUB - Mobile Luau GUI
-Version: 3.3.0
-Purpose: Standalone interface / UI prototype.
-This file manages interface state only. It does not automate a third-party
-game, bypass anti-cheat, or invoke remote events.
-]]
+--[[ CUPIDWOLF HUB - Mobile Luau GUI Version: 3.3.0 Purpose: Standalone interface / UI prototype. This file manages interface state only. It does not automate a third-party game, bypass anti-cheat, or invoke remote events. ]]
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -173,7 +167,7 @@ corner(logo, 11)
 make("TextLabel", {
     BackgroundTransparency = 1,
     Size = UDim2.fromScale(1, 1),
-    Text = "🐺",
+    Text = "­Ъљ║",
     Font = Enum.Font.GothamBold,
     TextSize = 20,
     TextColor3 = COLORS.text,
@@ -194,7 +188,7 @@ make("TextLabel", {
     BackgroundTransparency = 1,
     Position = UDim2.fromOffset(60, 30),
     Size = UDim2.new(1, -160, 0, 16),
-    Text = "MOBILE HUB  •  UI EDITION 3.3.0",
+    Text = "MOBILE HUB Рђб UI EDITION 3.3.0",
     Font = Enum.Font.Gotham,
     TextSize = 9,
     TextColor3 = COLORS.muted,
@@ -218,8 +212,8 @@ local function topButton(text, x, color)
     return button
 end
 
-local minimizeButton = topButton("—", -73, COLORS.panel2)
-local closeButton = topButton("×", -37, Color3.fromRGB(111, 39, 65))
+local minimizeButton = topButton("Рђћ", -73, COLORS.panel2)
+local closeButton = topButton("├Ќ", -37, Color3.fromRGB(111, 39, 65))
 
 local body = make("Frame", {
     Name = "Body",
@@ -446,8 +440,8 @@ local function showDashboard()
     clearPage()
 
     sectionCard("SYSTEM STATUS", "GUI loaded successfully.")
-    sectionCard("BUILD", "CUPIDWOLF HUB • Version 3.2.1")
-    sectionCard("MODULES", "Mining • Fish • Forge • Utility • Safety")
+    sectionCard("BUILD", "CUPIDWOLF HUB Рђб Version 3.3.0")
+    sectionCard("MODULES", "Mining Рђб Fish Рђб Forge Рђб Utility Рђб Safety")
     sectionCard("NOTICE", "Controls change local interface state only.")
     sectionCard("SETTINGS", "Open Settings to center, restore, or reset the interface.")
 end
@@ -460,20 +454,20 @@ local function showModule(moduleName)
 
     if moduleName == "Mining" then
         addToggle("Auto Mining", "Local UI toggle; no game actions connected.")
-        sectionCard("ROCK ROUTE", "Rock 1 → Rock 2 → Rock 3 (display plan)")
-        sectionCard("MODULE STATUS", "IDLE — interface demonstration.")
+        sectionCard("ROCK ROUTE", "Rock 1 Рєњ Rock 2 Рєњ Rock 3 (display plan)")
+        sectionCard("MODULE STATUS", "IDLE Рђћ interface demonstration.")
 
     elseif moduleName == "Fish" then
         addToggle("Auto Cast", "Local interface toggle.")
         addToggle("Auto Wait Fish", "Local interface toggle.")
         addToggle("Auto Reel", "Local interface toggle.")
         addToggle("Auto Repeat", "Local interface toggle.")
-        sectionCard("FISH STATUS", "WAITING FOR FISH — display only.")
+        sectionCard("FISH STATUS", "WAITING FOR FISH Рђћ display only.")
 
     elseif moduleName == "Forge" then
         addToggle("Auto Forge", "Local interface toggle.")
         sectionCard("MATERIAL", "Material selection is a UI placeholder.")
-        sectionCard("FORGE STATUS", "WAITING — display only.")
+        sectionCard("FORGE STATUS", "WAITING Рђћ display only.")
 
     elseif moduleName == "Utility" then
         addToggle("Auto Eat", "Local interface toggle.")
@@ -500,7 +494,7 @@ local function showModule(moduleName)
         stop.Activated:Connect(function()
             resetAllToggles()
             pageSubtitle.Text =
-                "SAFETY STOP — all local toggle states are OFF."
+                "SAFETY STOP Рђћ all local toggle states are OFF."
         end)
 
         sectionCard("RESUME", "Turn individual interface toggles on manually.")
@@ -534,23 +528,23 @@ local function showModule(moduleName)
                 minimized = false
                 body.Visible = true
                 main.Size = UDim2.fromOffset(540, 390)
-                minimizeButton.Text = "—"
+                minimizeButton.Text = "Рђћ"
                 updateScale()
                 pageSubtitle.Text = "FULL INTERFACE RESTORED."
             end
         )
-        sectionCard("ABOUT", "CUPIDWOLF v3.3.0 • Local UI prototype.")
+        sectionCard("ABOUT", "CUPIDWOLF v3.3.0 Рђб Local UI prototype.")
     end
 end
 
 local navItems = {
-    {"Dashboard", "⌂"},
-    {"Mining", "⛏"},
-    {"Fish", "♧"},
-    {"Forge", "⚒"},
-    {"Utility", "✦"},
-    {"Safety", "盾"},
-    {"Settings", "⚙"},
+    {"Dashboard", "Рїѓ"},
+    {"Mining", "РЏЈ"},
+    {"Fish", "РЎД"},
+    {"Forge", "Рџњ"},
+    {"Utility", "Рюд"},
+    {"Safety", "уЏЙ"},
+    {"Settings", "РџЎ"},
 }
 
 local function addNav(name, symbol, order)
@@ -560,7 +554,7 @@ local function addNav(name, symbol, order)
         Size = UDim2.new(1, 0, 0, 38),
         BackgroundColor3 =
             name == "Dashboard" and COLORS.purpleDark or COLORS.panel,
-        Text = symbol .. "   " .. name,
+        Text = symbol .. " " .. name,
         Font = Enum.Font.GothamSemibold,
         TextSize = 11,
         TextColor3 = COLORS.text,
@@ -641,7 +635,7 @@ minimizeButton.Activated:Connect(function()
     main.Size = minimized
         and UDim2.fromOffset(250, 56)
         or UDim2.fromOffset(540, 390)
-    minimizeButton.Text = minimized and "+" or "—"
+    minimizeButton.Text = minimized and "+" or "Рђћ"
     updateScale()
 end)
 
