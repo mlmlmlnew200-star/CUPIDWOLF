@@ -1,6 +1,6 @@
 --[[
 CUPIDWOLF HUB - Mobile Luau GUI
-Version: 3.1.0
+Version: 3.2.0
 Purpose: Standalone interface / UI prototype.
 This file manages interface state only. It does not automate a third-party
 game, bypass anti-cheat, or invoke remote events.
@@ -45,13 +45,17 @@ gui.Parent = playerGui
 
 local function make(className, props, parent)
     local obj = Instance.new(className)
-    for key, value in pairs(props or {}) do obj[key] = value end
+    for key, value in pairs(props or {}) do
+        obj[key] = value
+    end
     obj.Parent = parent
     return obj
 end
 
 local function corner(parent, radius)
-    return make("UICorner", {CornerRadius = UDim.new(0, radius or 10)}, parent)
+    return make("UICorner", {
+        CornerRadius = UDim.new(0, radius or 10)
+    }, parent)
 end
 
 local function addStroke(parent, color, thickness, transparency)
@@ -87,8 +91,9 @@ local main = make("Frame", {
 corner(main, 15)
 addStroke(main, COLORS.purple, 1.5)
 
-local sizeConstraint = make("UISizeConstraint", {
-    MinSize = Vector2.new(300, 280),
+-- Minimum size now supports the minimized 250 x 56 panel.
+make("UISizeConstraint", {
+    MinSize = Vector2.new(250, 56),
     MaxSize = Vector2.new(600, 520),
 }, main)
 
@@ -97,23 +102,36 @@ local uiScale = make("UIScale", {}, main)
 local function updateScale()
     local camera = workspace.CurrentCamera
     if not camera then return end
+
     local viewport = camera.ViewportSize
     local safeWidth = math.max(280, viewport.X - 24)
     local safeHeight = math.max(260, viewport.Y - 48)
-    uiScale.Scale = math.clamp(math.min(safeWidth / 540, safeHeight / 390, 1), 0.55, 1)
+    uiScale.Scale = math.clamp(
+        math.min(safeWidth / 540, safeHeight / 390, 1),
+        0.55,
+        1
+    )
 end
 
 local cameraConnection
 local function watchCamera()
-    if cameraConnection then cameraConnection:Disconnect() end
+    if cameraConnection then
+        cameraConnection:Disconnect()
+        cameraConnection = nil
+    end
+
     local camera = workspace.CurrentCamera
     if camera then
-        cameraConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+        cameraConnection =
+            camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
     end
     updateScale()
 end
+
 watchCamera()
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+
+local workspaceCameraConnection =
+    workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
 
 local top = make("Frame", {
     Name = "TopBar",
@@ -122,6 +140,7 @@ local top = make("Frame", {
     BorderSizePixel = 0,
 }, main)
 corner(top, 15)
+
 make("Frame", {
     Position = UDim2.new(0, 0, 1, -14),
     Size = UDim2.new(1, 0, 0, 14),
@@ -144,10 +163,11 @@ local logo = make("Frame", {
     BorderSizePixel = 0,
 }, top)
 corner(logo, 11)
+
 make("TextLabel", {
     BackgroundTransparency = 1,
     Size = UDim2.fromScale(1, 1),
-    Text = "🐺",
+    Text = "­Ъљ║",
     Font = Enum.Font.GothamBold,
     TextSize = 20,
     TextColor3 = COLORS.text,
@@ -168,7 +188,7 @@ make("TextLabel", {
     BackgroundTransparency = 1,
     Position = UDim2.fromOffset(60, 30),
     Size = UDim2.new(1, -160, 0, 16),
-    Text = "MOBILE HUB  •  UI EDITION 3.1",
+    Text = "MOBILE HUB Рђб UI EDITION 3.2",
     Font = Enum.Font.Gotham,
     TextSize = 9,
     TextColor3 = COLORS.muted,
@@ -192,8 +212,8 @@ local function topButton(text, x, color)
     return button
 end
 
-local minimizeButton = topButton("—", -73, COLORS.panel2)
-local closeButton = topButton("×", -37, Color3.fromRGB(111, 39, 65))
+local minimizeButton = topButton("Рђћ", -73, COLORS.panel2)
+local closeButton = topButton("├Ќ", -37, Color3.fromRGB(111, 39, 65))
 
 local body = make("Frame", {
     Name = "Body",
@@ -214,6 +234,7 @@ local navLayout = make("UIListLayout", {
     Padding = UDim.new(0, 6),
     SortOrder = Enum.SortOrder.LayoutOrder,
 }, sidebar)
+
 make("UIPadding", {
     PaddingTop = UDim.new(0, 10),
     PaddingLeft = UDim.new(0, 8),
@@ -267,7 +288,10 @@ local pageLayout = make("UIListLayout", {
     Padding = UDim.new(0, 8),
     SortOrder = Enum.SortOrder.LayoutOrder,
 }, page)
-make("UIPadding", {PaddingBottom = UDim.new(0, 8)}, page)
+
+make("UIPadding", {
+    PaddingBottom = UDim.new(0, 8)
+}, page)
 
 local toggleStates = {}
 local toggleButtons = {}
@@ -297,14 +321,17 @@ local function sectionCard(titleText, description)
     title.Position = UDim2.fromOffset(12, 8)
     title.Size = UDim2.new(1, -24, 0, 20)
 
-    local descriptionLabel = makeLabel(card, description or "", 10, COLORS.muted, false)
+    local descriptionLabel =
+        makeLabel(card, description or "", 10, COLORS.muted, false)
     descriptionLabel.Position = UDim2.fromOffset(12, 30)
     descriptionLabel.Size = UDim2.new(1, -24, 0, 22)
+
     return card
 end
 
 local function setToggle(name, enabled)
     toggleStates[name] = enabled == true
+
     local button = toggleButtons[name]
     if button and button.Parent then
         button.Text = enabled and "ON" or "OFF"
@@ -319,6 +346,7 @@ local function resetAllToggles()
     for name in pairs(toggleStates) do
         toggleStates[name] = false
     end
+
     for name in pairs(toggleButtons) do
         setToggle(name, false)
     end
@@ -337,7 +365,13 @@ local function addToggle(name, description)
     title.Position = UDim2.fromOffset(12, 8)
     title.Size = UDim2.new(1, -100, 0, 20)
 
-    local detail = makeLabel(card, description or "Interface control only.", 9, COLORS.muted, false)
+    local detail = makeLabel(
+        card,
+        description or "Interface control only.",
+        9,
+        COLORS.muted,
+        false
+    )
     detail.Position = UDim2.fromOffset(12, 31)
     detail.Size = UDim2.new(1, -100, 0, 18)
 
@@ -366,9 +400,10 @@ local function showDashboard()
     pageTitle.Text = "DASHBOARD"
     pageSubtitle.Text = "Welcome to your CUPIDWOLF interface."
     clearPage()
+
     sectionCard("SYSTEM STATUS", "GUI loaded successfully.")
-    sectionCard("BUILD", "CUPIDWOLF HUB • Version 3.1.0")
-    sectionCard("MODULES", "Mining • Fish • Forge • Utility • Safety")
+    sectionCard("BUILD", "CUPIDWOLF HUB Рђб Version 3.2.0")
+    sectionCard("MODULES", "Mining Рђб Fish Рђб Forge Рђб Utility Рђб Safety")
     sectionCard("NOTICE", "Controls change local interface state only.")
 end
 
@@ -380,18 +415,21 @@ local function showModule(moduleName)
 
     if moduleName == "Mining" then
         addToggle("Auto Mining", "Local UI toggle; no game actions connected.")
-        sectionCard("ROCK ROUTE", "Rock 1 → Rock 2 → Rock 3 (display plan)")
-        sectionCard("MODULE STATUS", "IDLE — interface demonstration.")
+        sectionCard("ROCK ROUTE", "Rock 1 Рєњ Rock 2 Рєњ Rock 3 (display plan)")
+        sectionCard("MODULE STATUS", "IDLE Рђћ interface demonstration.")
+
     elseif moduleName == "Fish" then
         addToggle("Auto Cast", "Local interface toggle.")
         addToggle("Auto Wait Fish", "Local interface toggle.")
         addToggle("Auto Reel", "Local interface toggle.")
         addToggle("Auto Repeat", "Local interface toggle.")
-        sectionCard("FISH STATUS", "WAITING FOR FISH — display only.")
+        sectionCard("FISH STATUS", "WAITING FOR FISH Рђћ display only.")
+
     elseif moduleName == "Forge" then
         addToggle("Auto Forge", "Local interface toggle.")
         sectionCard("MATERIAL", "Material selection is a UI placeholder.")
-        sectionCard("FORGE STATUS", "WAITING — display only.")
+        sectionCard("FORGE STATUS", "WAITING Рђћ display only.")
+
     elseif moduleName == "Utility" then
         addToggle("Auto Eat", "Local interface toggle.")
         addToggle("Auto Drink", "Local interface toggle.")
@@ -399,8 +437,10 @@ local function showModule(moduleName)
         sectionCard("THIRST THRESHOLD", "Default display value: 30%.")
         sectionCard("ORE CHECKER", "No game data source connected.")
         sectionCard("ORE PRICE CHECKER", "No price source connected.")
+
     elseif moduleName == "Safety" then
         sectionCard("SAFETY MONITOR", "Stops all interface toggle states.")
+
         local stop = make("TextButton", {
             Size = UDim2.new(1, -2, 0, 42),
             BackgroundColor3 = Color3.fromRGB(130, 38, 61),
@@ -411,21 +451,24 @@ local function showModule(moduleName)
             BorderSizePixel = 0,
         }, page)
         corner(stop, 10)
+
         stop.Activated:Connect(function()
             resetAllToggles()
-            pageSubtitle.Text = "SAFETY STOP — all local toggle states are OFF."
+            pageSubtitle.Text =
+                "SAFETY STOP Рђћ all local toggle states are OFF."
         end)
+
         sectionCard("RESUME", "Turn individual interface toggles on manually.")
     end
 end
 
 local navItems = {
-    {"Dashboard", "⌂"},
-    {"Mining", "⛏"},
-    {"Fish", "♧"},
-    {"Forge", "⚒"},
-    {"Utility", "✦"},
-    {"Safety", "盾"},
+    {"Dashboard", "Рїѓ"},
+    {"Mining", "РЏЈ"},
+    {"Fish", "РЎД"},
+    {"Forge", "Рџњ"},
+    {"Utility", "Рюд"},
+    {"Safety", "уЏЙ"},
 }
 
 local function addNav(name, symbol, order)
@@ -433,8 +476,9 @@ local function addNav(name, symbol, order)
         Name = name .. "Nav",
         LayoutOrder = order,
         Size = UDim2.new(1, 0, 0, 38),
-        BackgroundColor3 = name == "Dashboard" and COLORS.purpleDark or COLORS.panel,
-        Text = symbol .. "   " .. name,
+        BackgroundColor3 =
+            name == "Dashboard" and COLORS.purpleDark or COLORS.panel,
+        Text = symbol .. " " .. name,
         Font = Enum.Font.GothamSemibold,
         TextSize = 11,
         TextColor3 = COLORS.text,
@@ -442,13 +486,20 @@ local function addNav(name, symbol, order)
         BorderSizePixel = 0,
     }, sidebar)
     corner(button, 8)
-    make("UIPadding", {PaddingLeft = UDim.new(0, 10)}, button)
+
+    make("UIPadding", {
+        PaddingLeft = UDim.new(0, 10)
+    }, button)
 
     button.Activated:Connect(function()
         for _, child in ipairs(sidebar:GetChildren()) do
-            if child:IsA("TextButton") then child.BackgroundColor3 = COLORS.panel end
+            if child:IsA("TextButton") then
+                child.BackgroundColor3 = COLORS.panel
+            end
         end
+
         button.BackgroundColor3 = COLORS.purpleDark
+
         if name == "Dashboard" then
             showDashboard()
         else
@@ -460,9 +511,10 @@ end
 for index, item in ipairs(navItems) do
     addNav(item[1], item[2], index)
 end
+
 showDashboard()
 
--- Drag only from the empty title-bar area, never from Minimize or Close.
+-- Drag only from the title-bar area.
 local dragging = false
 local dragInput
 local dragStart
@@ -478,9 +530,8 @@ dragArea.InputBegan:Connect(function(input)
     end
 end)
 
-UserInputService.InputChanged:Connect(function(input)
-    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
-        or input == dragInput) then
+local inputChangedConnection = UserInputService.InputChanged:Connect(function(input)
+    if dragging and ( input.UserInputType == Enum.UserInputType.MouseMovement or input == dragInput ) then
         local delta = input.Position - dragStart
         main.Position = UDim2.new(
             startPosition.X.Scale,
@@ -491,7 +542,7 @@ UserInputService.InputChanged:Connect(function(input)
     end
 end)
 
-UserInputService.InputEnded:Connect(function(input)
+local inputEndedConnection = UserInputService.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
         dragging = false
@@ -502,16 +553,38 @@ end)
 minimizeButton.Activated:Connect(function()
     minimized = not minimized
     body.Visible = not minimized
-    main.Size = minimized and UDim2.fromOffset(250, 56) or UDim2.fromOffset(540, 390)
-    minimizeButton.Text = minimized and "+" or "—"
+    main.Size = minimized
+        and UDim2.fromOffset(250, 56)
+        or UDim2.fromOffset(540, 390)
+    minimizeButton.Text = minimized and "+" or "Рђћ"
     updateScale()
 end)
 
 closeButton.Activated:Connect(function()
     if closed then return end
     closed = true
-    if cameraConnection then cameraConnection:Disconnect() end
+
+    if cameraConnection then
+        cameraConnection:Disconnect()
+        cameraConnection = nil
+    end
+
+    if workspaceCameraConnection then
+        workspaceCameraConnection:Disconnect()
+        workspaceCameraConnection = nil
+    end
+
+    if inputChangedConnection then
+        inputChangedConnection:Disconnect()
+        inputChangedConnection = nil
+    end
+
+    if inputEndedConnection then
+        inputEndedConnection:Disconnect()
+        inputEndedConnection = nil
+    end
+
     gui:Destroy()
 end)
 
-print("[CUPIDWOLF] v3.1.0 UI loaded. Interface controls are local-only.")
+print("[CUPIDWOLF] v3.2.0 UI loaded. Interface controls are local-only.")
