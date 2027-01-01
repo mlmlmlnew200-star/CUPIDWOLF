@@ -293,6 +293,32 @@ local function getMarkedRock(position)
 	return nearest
 end
 
+-- Animations currently running on the character.
+local function playingTracks(humanoid)
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	return animator and animator:GetPlayingAnimationTracks() or {}
+end
+
+-- Press the pickaxe and remember which animation the swing started.
+local function startSwing(humanoid)
+	local before = {}
+	for _, track in playingTracks(humanoid) do
+		before[track] = true
+	end
+
+	sendUse(false)
+	local pressed = sendUse(true)
+	task.wait(0.05)
+
+	for _, track in playingTracks(humanoid) do
+		if not before[track] then
+			return pressed, track
+		end
+	end
+
+	return pressed, nil
+end
+
 local function mine(current)
 	local lastState, changedAt = nil, 0
 	-- Marks left far away belong to another area.
@@ -310,6 +336,7 @@ local function mine(current)
 	end
 
 	local target, startedAt, swingAt, lastPress = nil, 0, nil, 0
+	local swingTrack = nil
 	local lastPosition, lastCheck, stalled = Vector3.zero, 0, false
 
 	while enabled and runId == current and gui.Parent do
@@ -374,7 +401,7 @@ local function mine(current)
 			else
 				target = getNearestRock(root.Position, root.CFrame.LookVector)
 			end
-			startedAt, swingAt, moveVector = os.clock(), nil, nil
+			startedAt, swingAt, swingTrack, moveVector = os.clock(), nil, nil, nil
 			lastPosition, lastCheck, stalled = root.Position, os.clock(), false
 			if not target then
 				-- Stand still with the pickaxe out until a rock comes back.
@@ -435,10 +462,15 @@ local function mine(current)
 				swingAt, lastState, changedAt = os.clock(), target:GetAttribute("Health"), os.clock()
 			end
 
-			local quiet = os.clock() - math.max(lastPress, changedAt) > 2
-			if (lastPress == 0 or quiet) and not tool:GetAttribute("OnCooldown") then
-				sendUse(false)
-				setStatus(sendUse(true) and "memukul" or "tombol pickaxe tidak ditemukan")
+			-- Swing again as soon as the last swing animation is over.
+			local playing = swingTrack and swingTrack.IsPlaying
+			local waited = os.clock() - lastPress
+			local due = not playing and waited > (swingTrack and 0.3 or 1.5)
+			local quiet = os.clock() - math.max(lastPress, changedAt) > 3
+			if (lastPress == 0 or due or quiet) and not tool:GetAttribute("OnCooldown") then
+				local pressed, track = startSwing(humanoid)
+				swingTrack = track
+				setStatus(pressed and "memukul" or "tombol pickaxe tidak ditemukan")
 				lastPress = os.clock()
 			end
 		elseif offset.Magnitude > 0.1 then
@@ -768,7 +800,26 @@ local function forge(isRunning)
 			playForge("TongsQuench")
 		end
 
-		task.wait(1)
+		-- Let the finishing animation play out before the next ingot.
+		statusLabel.Text = "Masak: menunggu selesai"
+		local finishedAt = os.clock()
+		task.wait(0.5)
+
+		while isRunning() and os.clock() - finishedAt < 10 do
+			local _, _, humanoid = getCharacter()
+			local busy = false
+			for _, track in humanoid and playingTracks(humanoid) or {} do
+				busy = busy or (not track.Looped and track.IsPlaying)
+			end
+
+			if not busy then
+				break
+			end
+
+			task.wait(0.1)
+		end
+
+		task.wait(2)
 	end
 end
 
