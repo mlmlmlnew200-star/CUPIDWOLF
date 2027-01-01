@@ -249,64 +249,81 @@ local function equipPickaxe(character, humanoid)
 	end
 end
 
-local FOCUS_COUNT = 3
-local focusOn = true
-local focusSpots, focusIndex = {}, 1
+local MARK_SIZES = { 15, 20, 30, 10, 0 }
+local markIndex, markRadius = 0, 15
+local markSpots, markBoxes = {}, {}
 
-local function getFocusRock(position)
+local function clearMarks()
+	for _, box in markBoxes do
+		box:Destroy()
+	end
+
+	table.clear(markBoxes)
+	table.clear(markSpots)
+end
+
+-- Remember where the rocks around the player are, broken ones included.
+local function markRocks(position)
+	clearMarks()
+
 	local rocks = getRocks()
-	local list = rocks and rocks:GetChildren() or {}
+	for _, rock in rocks and rocks:GetChildren() or {} do
+		if rock:IsA("BasePart") and (rock.Position - position).Magnitude <= markRadius then
+			table.insert(markSpots, rock.Position)
 
-	-- Lock onto the tightest group of rocks, not just the closest ones.
-	if #focusSpots < FOCUS_COUNT then
-		local near = {}
-		for _, rock in list do
-			if rock:IsA("BasePart") and (rock.Position - position).Magnitude < SCAN_RADIUS then
-				table.insert(near, rock.Position)
-			end
+			local box = Instance.new("BoxHandleAdornment")
+			box.Adornee = workspace.Terrain
+			box.CFrame = CFrame.new(rock.Position)
+			box.Size = rock.Size + Vector3.one * 0.2
+			box.Color3 = Color3.fromRGB(236, 64, 152)
+			box.Transparency = 0.7
+			box.AlwaysOnTop = true
+			box.ZIndex = 1
+			box.Parent = gui
+			table.insert(markBoxes, box)
+		end
+	end
+end
+
+-- Nearest live rock standing on a marked spot.
+local function getMarkedRock(position)
+	if #markSpots == 0 then
+		markRocks(position)
+	end
+
+	local rocks = getRocks()
+	local nearest, best = nil, math.huge
+	for _, rock in rocks and rocks:GetChildren() or {} do
+		if not rock:IsA("BasePart") or not isAlive(rock) or os.clock() <= (skipped[rock] or 0) then
+			continue
 		end
 
-		if #near < FOCUS_COUNT then
-			return nil, #near
-		end
-
-		local best = math.huge
-		for _, seed in near do
-			local group = table.clone(near)
-			table.sort(group, function(a, b)
-				return (a - seed).Magnitude < (b - seed).Magnitude
-			end)
-
-			local score = (seed - position).Magnitude * 0.1
-			for index = 2, math.min(FOCUS_COUNT, #group) do
-				score += (group[index] - seed).Magnitude
-			end
-
-			if score < best then
-				best, focusSpots, focusIndex = score, { table.unpack(group, 1, math.min(FOCUS_COUNT, #group)) }, 1
+		for _, spot in markSpots do
+			local magnitude = (rock.Position - position).Magnitude
+			if magnitude < best and (rock.Position - spot).Magnitude < 2 then
+				nearest, best = rock, magnitude
 			end
 		end
 	end
 
-	-- Take whichever of the locked spots has a rock, no need to wait for all of them.
-	for step = 0, #focusSpots - 1 do
-		local index = (focusIndex - 1 + step) % #focusSpots + 1
-		for _, rock in list do
-			local ready = isAlive(rock) and os.clock() > (skipped[rock] or 0)
-			if ready and (rock.Position - focusSpots[index]).Magnitude < 2 then
-				focusIndex = index % #focusSpots + 1
-				return rock
-			end
-		end
-	end
-
-	return nil, #focusSpots
+	return nearest
 end
 
 local function mine(current)
 	local lastState, changedAt = nil, 0
-	table.clear(focusSpots)
-	focusIndex = 1
+	-- Marks left far away belong to another area.
+	local _, startRoot = getCharacter()
+	local isNear = false
+	for _, spot in markSpots do
+		if startRoot and (spot - startRoot.Position).Magnitude <= SCAN_RADIUS then
+			isNear = true
+			break
+		end
+	end
+
+	if not isNear then
+		clearMarks()
+	end
 
 	local target, startedAt, swingAt, lastPress = nil, 0, nil, 0
 	local lastPosition, lastCheck, stalled = Vector3.zero, 0, false
@@ -350,20 +367,26 @@ local function mine(current)
 		end
 
 		if not target or not isAlive(target) then
-			-- Release the swing but keep the pickaxe in hand.
+			-- Re-equip within a frame: the swing ends and walking is not locked.
 			if lastPress > 0 then
 				moveVector, lastPress = nil, 0
 				sendUse(false)
+				humanoid:UnequipTools()
+				task.wait()
 
-				local held = character:FindFirstChildOfClass("Tool")
-				if held then
-					held:Deactivate()
+				if not enabled or runId ~= current then
+					break
 				end
+
+				if eating then
+					continue
+				end
+
+				equipPickaxe(character, humanoid)
 			end
 
-			local ready = 0
-			if focusOn then
-				target, ready = getFocusRock(root.Position)
+			if markRadius > 0 then
+				target = getMarkedRock(root.Position)
 			else
 				target = getNearestRock(root.Position, root.CFrame.LookVector)
 			end
@@ -376,8 +399,8 @@ local function mine(current)
 					equipPickaxe(character, humanoid)
 				end
 
-				if focusOn and #focusSpots == 0 then
-					setStatus("waiting, batu sekitar " .. ready .. "/3")
+				if markRadius > 0 and #markSpots == 0 then
+					setStatus("tidak ada batu di jarak " .. markRadius)
 				else
 					setStatus("waiting")
 				end
@@ -450,6 +473,17 @@ local function mine(current)
 				end
 
 				lastPosition, lastCheck = root.Position, os.clock()
+
+				-- Only re-equip when a leftover swing keeps the character stuck.
+				if stalled and offset.Magnitude > reach and not eating then
+					sendUse(false)
+					humanoid:UnequipTools()
+					task.wait(0.1)
+					if enabled and runId == current and not eating then
+						equipPickaxe(character, humanoid)
+					end
+					stalled = false
+				end
 			end
 		end
 
@@ -1042,8 +1076,14 @@ local function paint()
 	local isMine = currentTab == "Mine"
 	optionButton.Size = UDim2.fromOffset(isMine and 125 or 254, 36)
 	focusButton.Visible = isMine
-	focusButton.Text = focusOn and "3 Batu: ON" or "3 Batu: OFF"
-	focusButton.BackgroundColor3 = focusOn and GREEN or LIGHT
+	if markRadius == 0 then
+		focusButton.Text = "Tandai: OFF"
+	elseif #markSpots == 0 then
+		focusButton.Text = "Tandai Batu"
+	else
+		focusButton.Text = "Tanda " .. markRadius .. ": " .. #markSpots .. " batu"
+	end
+	focusButton.BackgroundColor3 = markRadius > 0 and GREEN or LIGHT
 
 	for name, button in tabButtons do
 		button.BackgroundTransparency = name == currentTab and 0 or 0.6
@@ -1141,8 +1181,17 @@ mainButton.Activated:Connect(function()
 end)
 
 focusButton.Activated:Connect(function()
-	focusOn = not focusOn
-	table.clear(focusSpots)
+	-- Each press marks again from where the player stands, with the next range.
+	markIndex = markIndex % #MARK_SIZES + 1
+	markRadius = MARK_SIZES[markIndex]
+	clearMarks()
+
+	local _, rootPart = getCharacter()
+	if markRadius > 0 and rootPart then
+		markRocks(rootPart.Position)
+		statusLabel.Text = "Ditandai " .. #markSpots .. " batu, jarak " .. markRadius
+	end
+
 	paint()
 end)
 
