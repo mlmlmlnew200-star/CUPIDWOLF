@@ -4,8 +4,8 @@ if not shared then
 end
 
 local SCAN_RADIUS = 60
-local STOP_DISTANCE = 3.5
-local MIN_DISTANCE = 2.5
+local STOP_DISTANCE = 2.5
+local MIN_DISTANCE = 1.5
 local HIT_BOX_OFFSET = CFrame.new(0, 0, -2)
 local HIT_BOX_SIZE = Vector3.new(3, 6, 4)
 local WALK_TIMEOUT = 10
@@ -63,8 +63,14 @@ local function getCharacter()
 	return character, root, humanoid
 end
 
+-- The game stores each rock's state in its Health and Visible attributes.
 local function isAlive(rock)
-	return rock.Parent ~= nil and rock.Parent == getRocks() and not rock:GetAttribute("Destroyed")
+	if rock.Parent == nil or rock.Parent ~= getRocks() or rock:GetAttribute("Destroyed") then
+		return false
+	end
+
+	local health = rock:GetAttribute("Health")
+	return rock:GetAttribute("Visible") ~= false and (health == nil or health > 0)
 end
 
 local function getNearestRock(position, look)
@@ -216,21 +222,35 @@ end
 
 local function equipPickaxe(character, humanoid)
 	local held = character:FindFirstChildOfClass("Tool")
-	if held and held.Name:find("Pickaxe") then
+	if held and held.Name == "PremiumPickaxe" then
 		return held
 	end
 
-	for _, tool in localPlayer.Backpack:GetChildren() do
-		if tool.Name:find("Pickaxe") and not tool:GetAttribute("PickaxeLocked") then
-			humanoid:EquipTool(tool)
-			task.wait(0.5)
-			return tool
+	-- The upgraded pickaxe wins over the basic one.
+	local backpack = localPlayer.Backpack
+	local pickaxe = backpack:FindFirstChild("PremiumPickaxe")
+	if not pickaxe then
+		if held and held.Name:find("Pickaxe") then
+			return held
 		end
+
+		for _, tool in backpack:GetChildren() do
+			if tool.Name:find("Pickaxe") and not tool:GetAttribute("PickaxeLocked") then
+				pickaxe = tool
+				break
+			end
+		end
+	end
+
+	if pickaxe then
+		humanoid:EquipTool(pickaxe)
+		task.wait(0.2)
+		return pickaxe
 	end
 end
 
 local FOCUS_COUNT = 3
-local focusOn = false
+local focusOn = true
 local focusSpots, focusIndex = {}, 1
 
 local function getFocusRock(position)
@@ -241,7 +261,7 @@ local function getFocusRock(position)
 	if #focusSpots < FOCUS_COUNT then
 		local near = {}
 		for _, rock in list do
-			if isAlive(rock) and (rock.Position - position).Magnitude < SCAN_RADIUS then
+			if rock:IsA("BasePart") and (rock.Position - position).Magnitude < SCAN_RADIUS then
 				table.insert(near, rock.Position)
 			end
 		end
@@ -284,6 +304,7 @@ local function getFocusRock(position)
 end
 
 local function mine(current)
+	local lastState, changedAt = nil, 0
 	table.clear(focusSpots)
 	focusIndex = 1
 
@@ -297,7 +318,8 @@ local function mine(current)
 		end
 
 		if eating then
-			moveVector = nil
+			moveVector, lastPress = nil, 0
+			setStatus("waiting (MAM)")
 			continue
 		end
 
@@ -328,6 +350,24 @@ local function mine(current)
 		end
 
 		if not target or not isAlive(target) then
+			-- A quick unequip ends the old swing, then the pickaxe goes straight back.
+			if lastPress > 0 then
+				moveVector, lastPress = nil, 0
+				sendUse(false)
+				humanoid:UnequipTools()
+				task.wait(0.1)
+
+				if not enabled or runId ~= current then
+					break
+				end
+
+				if eating then
+					continue
+				end
+
+				equipPickaxe(character, humanoid)
+			end
+
 			local ready = 0
 			if focusOn then
 				target, ready = getFocusRock(root.Position)
@@ -338,20 +378,18 @@ local function mine(current)
 			lastPosition, lastCheck, stalled = root.Position, os.clock(), false
 			if not target then
 				-- Stand still with the pickaxe out until a rock comes back.
-				if lastPress > 0 then
-					humanoid:MoveTo(root.Position)
-					sendUse(false)
-					lastPress = 0
+				humanoid:MoveTo(root.Position)
+				if not eating then
+					equipPickaxe(character, humanoid)
 				end
 
-				equipPickaxe(character, humanoid)
 				if focusOn and #focusSpots == 0 then
 					setStatus("waiting, batu sekitar " .. ready .. "/3")
 				else
 					setStatus("waiting")
 				end
 
-				task.wait(0.5)
+				task.wait(0.2)
 				continue
 			end
 		end
@@ -367,15 +405,22 @@ local function mine(current)
 			break
 		end
 
+		if eating then
+			continue
+		end
+
 		local offset = Vector3.new(target.Position.X - root.Position.X, 0, target.Position.Z - root.Position.Z)
 		local reach = math.max(target.Size.X, target.Size.Z) / 2 + 3
 
-		if offset.Magnitude <= reach then
+		local locked = swingAt ~= nil and offset.Magnitude <= reach + 1
+		local inPlace = locked or offset.Magnitude <= STOP_DISTANCE or stalled
+
+		if inPlace and offset.Magnitude > 0.1 and root.CFrame.LookVector:Dot(offset.Unit) < 0.96 then
 			root.CFrame = CFrame.lookAt(root.Position, root.Position + offset)
 		end
 
 		-- Get close first, or stop where the rock itself blocks the way.
-		if offset.Magnitude < MIN_DISTANCE then
+		if not swingAt and offset.Magnitude < MIN_DISTANCE then
 			setStatus("mundur")
 
 			local away = offset.Magnitude > 0.1 and -offset.Unit or -root.CFrame.LookVector
@@ -384,11 +429,14 @@ local function mine(current)
 			else
 				humanoid:MoveTo(root.Position + away * 3)
 			end
-		elseif landsOn(target, root) and (swingAt or stalled or offset.Magnitude <= STOP_DISTANCE) then
+		elseif locked or (inPlace and landsOn(target, root)) then
 			moveVector = nil
-			swingAt = swingAt or os.clock()
+			if not swingAt then
+				swingAt, lastState, changedAt = os.clock(), target:GetAttribute("Health"), os.clock()
+			end
 
-			if os.clock() - lastPress > 1.5 and not tool:GetAttribute("OnCooldown") then
+			local quiet = os.clock() - math.max(lastPress, changedAt) > 2
+			if (lastPress == 0 or quiet) and not tool:GetAttribute("OnCooldown") then
 				sendUse(false)
 				setStatus(sendUse(true) and "memukul" or "tombol pickaxe tidak ditemukan")
 				lastPress = os.clock()
@@ -412,10 +460,20 @@ local function mine(current)
 			end
 		end
 
+		-- Leave a rock that no longer reacts to the pickaxe.
+		local idle = false
+		if swingAt and target then
+			local state = target:GetAttribute("Health")
+			if state ~= lastState then
+				lastState, changedAt = state, os.clock()
+			end
+			idle = os.clock() - changedAt > 10
+		end
+
 		local stuck = not swingAt and os.clock() - startedAt > WALK_TIMEOUT
 		local tooLong = swingAt and os.clock() - swingAt > SWING_TIMEOUT
-		if stuck or tooLong then
-			skipped[target] = os.clock() + 10
+		if stuck or tooLong or idle then
+			skipped[target] = os.clock() + 20
 			target = nil
 		end
 	end
@@ -625,6 +683,12 @@ local function forge(isRunning)
 	local heat = config.Heat
 
 	while isRunning() do
+		reeling = false
+		if eating then
+			task.wait(0.5)
+			continue
+		end
+
 		local recipe = pickRecipe(config)
 		if not recipe then
 			statusLabel.Text = "Masak: bahan kurang"
@@ -632,6 +696,7 @@ local function forge(isRunning)
 			continue
 		end
 
+		reeling = true
 		loader.GetCenter("CraftWork")
 		remote:FireServer("Start", "Forge", recipe)
 		task.wait(1.5)
