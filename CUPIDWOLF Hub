@@ -350,22 +350,15 @@ local function mine(current)
 		end
 
 		if not target or not isAlive(target) then
-			-- A quick unequip ends the old swing, then the pickaxe goes straight back.
+			-- Release the swing but keep the pickaxe in hand.
 			if lastPress > 0 then
 				moveVector, lastPress = nil, 0
 				sendUse(false)
-				humanoid:UnequipTools()
-				task.wait(0.1)
 
-				if not enabled or runId ~= current then
-					break
+				local held = character:FindFirstChildOfClass("Tool")
+				if held then
+					held:Deactivate()
 				end
-
-				if eating then
-					continue
-				end
-
-				equipPickaxe(character, humanoid)
 			end
 
 			local ready = 0
@@ -512,11 +505,16 @@ local function fireInput(keyword, began)
 	return fired
 end
 
+-- "Water Bottle", "WaterBottle" and "water_bottle" all count as the same name.
+local function plain(text)
+	return (text:gsub("[%s_]", ""):lower())
+end
+
 local function findTool(names)
 	for _, container in { localPlayer.Character, localPlayer:FindFirstChildOfClass("Backpack") } do
 		for _, tool in container:GetChildren() do
 			for _, name in names do
-				if tool:IsA("Tool") and tool.Name:find(name, 1, true) then
+				if tool:IsA("Tool") and plain(tool.Name):find(plain(name), 1, true) then
 					return tool
 				end
 			end
@@ -558,7 +556,12 @@ end
 
 local function consume(food)
 	local character, _, humanoid = getCharacter()
-	if not character or not findTool(food.names) then
+	if not character then
+		return
+	end
+
+	if not findTool(food.names) then
+		statusLabel.Text = food.action == "Drink" and "MAM: minuman tidak ditemukan" or "MAM: makanan tidak ditemukan"
 		return
 	end
 
@@ -612,6 +615,10 @@ local function eatLoop()
 
 	while eatOn and eatId == current and gui.Parent do
 		for _, food in FOODS do
+			if localPlayer:GetAttribute(food.stat) == nil then
+				statusLabel.Text = "MAM: data " .. food.stat .. " tidak ada"
+			end
+
 			if eatOn and eatId == current and not reeling and not eating and getStat(food.stat) <= EAT_BELOW then
 				local success, message = pcall(consume, food)
 				eating = false
