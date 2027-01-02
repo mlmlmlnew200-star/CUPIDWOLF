@@ -1046,10 +1046,10 @@ local currentTab = "Mine"
 local tabButtons = {}
 
 local root = Instance.new("Frame")
-root.Size = UDim2.fromOffset(366, 176)
+root.Size = UDim2.fromOffset(82, 82)
 root.Position = UDim2.new(0.5, 40, 0.2, 0)
 root.BackgroundTransparency = 1
-root.Active = true
+root.Active = false
 root.Parent = gui
 
 -- Shrink the whole panel for small screens.
