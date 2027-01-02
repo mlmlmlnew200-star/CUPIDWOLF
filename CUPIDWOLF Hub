@@ -1034,7 +1034,7 @@ root.Parent = gui
 
 -- Shrink the whole panel for small screens.
 local scale = Instance.new("UIScale")
-scale.Scale = 0.6
+scale.Scale = 0.85
 scale.Parent = root
 
 local function create(className, parent, x, y, width, height, text)
@@ -1079,12 +1079,12 @@ pcall(function()
 	image.Image = getcustomasset("CUPIDWOLF_Logo2.png")
 end)
 
--- Name sits inside the round logo, above the picture.
-local title = create("TextLabel", logo, 4, 58, 74, 14, "CUPIDWOLF")
+-- Name sits under the round logo so the picture stays clear.
+local title = create("TextLabel", logo, -9, 86, 100, 18, "CUPIDWOLF")
 title.BackgroundTransparency = 1
 title.TextColor3 = Color3.fromRGB(255, 90, 180)
 title.TextStrokeTransparency = 0
-title.TextSize = 9
+title.TextSize = 14
 title.ZIndex = 3
 
 local panel = create("Frame", root, 96, 0, 270, 176)
