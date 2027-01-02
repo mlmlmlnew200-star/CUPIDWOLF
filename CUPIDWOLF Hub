@@ -732,18 +732,41 @@ local function playForge(name)
 	track.animation:Play()
 end
 
+local function needsFood()
+	for _, food in FOODS do
+		if getStat(food.stat) <= EAT_BELOW and findTool(food.names) then
+			return true
+		end
+	end
+
+	return false
+end
+
 local function forge(isRunning)
 	local config = require(replicatedStorage.Modules.CraftConfig)
 	local loader = require(replicatedStorage.Modules.GuiLoader)
 	local remote = replicatedStorage.Remotes.Craft
 	local station = workspace.Map.Exterior.Cave.CraftWorkshop.Forge
 	local heat = config.Heat
+	local hungrySince
 
 	while isRunning() do
 		reeling = false
 		if eating then
 			task.wait(0.5)
 			continue
+		end
+
+		-- Give Auto MAM a turn between ingots, but never stall longer than 20 seconds.
+		if eatOn and needsFood() then
+			hungrySince = hungrySince or os.clock()
+			if os.clock() - hungrySince < 20 then
+				statusLabel.Text = "Masak: menunggu makan"
+				task.wait(0.5)
+				continue
+			end
+		else
+			hungrySince = nil
 		end
 
 		local recipe = pickRecipe(config)
@@ -756,7 +779,11 @@ local function forge(isRunning)
 		reeling = true
 		loader.GetCenter("CraftWork")
 		remote:FireServer("Start", "Forge", recipe)
-		task.wait(1.5)
+
+		local requestedAt = os.clock()
+		repeat
+			task.wait(0.1)
+		until station:GetAttribute("Operator") == localPlayer.UserId or os.clock() - requestedAt > 1.5
 
 		if not isRunning() then
 			remote:FireServer("Cancel")
@@ -805,7 +832,7 @@ local function forge(isRunning)
 		local finishedAt = os.clock()
 		task.wait(0.5)
 
-		while isRunning() and os.clock() - finishedAt < 10 do
+		while isRunning() and os.clock() - finishedAt < 5 do
 			local _, _, humanoid = getCharacter()
 			local busy = false
 			for _, track in humanoid and playingTracks(humanoid) or {} do
@@ -819,7 +846,7 @@ local function forge(isRunning)
 			task.wait(0.1)
 		end
 
-		task.wait(2)
+		task.wait(0.5)
 	end
 end
 
