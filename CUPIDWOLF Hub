@@ -712,8 +712,30 @@ local function pickRecipe(config)
 end
 
 local forgeTracks = {}
+local forgeSounds = {}
+local FORGE_SOUND_IDS = {
+	Bellows = "rbxassetid://77468342180070",
+	TongsTake = "rbxassetid://124202657557155",
+	TongsQuench = "rbxassetid://101741110463749",
+}
+
+-- The game only plays these from its own buttons, so play them locally.
+local function playForgeSound(name)
+	local sound = forgeSounds[name]
+	if not sound or not sound.Parent then
+		sound = Instance.new("Sound")
+		sound.SoundId = FORGE_SOUND_IDS[name]
+		sound.Volume = 1
+		sound.Parent = game:GetService("SoundService")
+		forgeSounds[name] = sound
+	end
+
+	sound:Play()
+end
 
 local function playForge(name)
+	playForgeSound(name)
+
 	local _, _, humanoid = getCharacter()
 	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
 	if not animator then
